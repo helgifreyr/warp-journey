@@ -10,6 +10,9 @@ void  game_destroy(Game* g);
 void  game_update(Game* g, float dt);
 void  game_draw(Game* g);
 
+// 0 = inside a star system (default), 1 = between the stars (interstellar).
+void  game_set_scene(Game* g, int scene);
+
 // Renders a fixed set of reference views (no HUD) into out_dir and returns
 // the number written. Used by `--shots`.
 int   game_render_reference_shots(Game* g, const char* out_dir);

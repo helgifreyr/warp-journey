@@ -10,6 +10,7 @@
  *   warp.exe --frames CAM [DT]  render the whole timeline as a PNG sequence from
  *                               camera CAM (1 ship, 2 departure, 3 arrival,
  *                               4 chase), one frame every DT time units (0.25)
+ *   add --interstellar to any of these to start in the interstellar scene
  */
 #include "raylib.h"
 #include "src/game/game.h"
@@ -32,7 +33,7 @@ int main(int argc, char** argv) {
     float frameDt = 0.25f;
     if (argc > 2 && strcmp(argv[1], "--frames") == 0) {
         frameCam = atoi(argv[2]);
-        if (argc > 3) frameDt = (float)atof(argv[3]);
+        if (argc > 3 && argv[3][0] != '-') frameDt = (float)atof(argv[3]);
         if (frameCam < 1 || frameCam > 4 || frameDt <= 0.0f) {
             printf("usage: warp --frames CAM [DT]   CAM 1 ship, 2 departure, 3 arrival, 4 chase\n");
             return 1;
@@ -74,6 +75,9 @@ int main(int argc, char** argv) {
         CloseWindow();
         return 1;
     }
+
+    for (int i = 1; i < argc; i++)
+        if (strcmp(argv[i], "--interstellar") == 0) game_set_scene(game, 1);
 
     if (frameCam) {
         char dir[128];

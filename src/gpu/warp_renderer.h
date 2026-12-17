@@ -10,7 +10,7 @@
 typedef struct {
     float posRad[4];   // bubble-frame centre, radius
     float col1[4];     // rgb, type (0 star, 1 rocky, 2 gas giant, 3 ice)
-    float col2[4];     // rgb, ring inner radius (0 = none)
+    float col2[4];     // rgb (stars: light tint, 0 = white), ring inner radius (0 = none)
     float axis[4];     // bubble-frame axis, ring outer radius
 } GpuBody;
 
@@ -28,6 +28,7 @@ typedef struct {
     int maxSteps;
     int showShip, doppler;
     float glowGain, exposure, time;
+    int skyStyle;                             // 0 solar-system sky, 1 deep space
 } WarpFrame;
 
 typedef struct WarpRenderer WarpRenderer;

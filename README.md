@@ -22,6 +22,7 @@ make                         # build warp.exe
 make run                     # play
 make shots                   # render the labelled reference set to screenshots/reference/
 ./warp.exe --frames 3 0.25   # PNG sequence of the whole trip from camera 3 (for video)
+./warp.exe --interstellar     # start in the interstellar scene (also works with --frames)
 make test                    # CPU check of the physics (should say "all checks passed")
 make web                     # browser build into docs/ (needs emsdk; `make web-deps` once first)
 make serve                   # try the browser build at http://localhost:8000
@@ -50,6 +51,7 @@ that's used instead, so editing a shader and pressing F5 works while developing.
 | [ ] and - = | bubble size and wall sharpness |
 | B / G | Doppler colour / exotic-matter glow |
 | K | Van Den Broeck pocket on / off (see below) |
+| N | scene: inside a star system / between the stars (see below) |
 | 9 / 0 | pocket smaller / bigger inside |
 | , . | exposure |
 | P or F12 | screenshot without the HUD, saved to `screenshots/` (browser: P, downloaded) |
@@ -62,6 +64,24 @@ that's used instead, so editing a shader and pressing F5 works while developing.
 The timeline shows the speed profile, with the light-speed line marked. For an
 observer, it also marks the yellow moments when the light from the departure and
 arrival actually reaches them.
+
+## Two scenes (N)
+
+The trip, the cameras and the physics are the same in both. Only what's around the
+route changes.
+- **Inside a star system** (the default): one sun, with planets beside the route
+  and at both ends. Per-system distances, like a jump between planets.
+- **Between the stars**: leaving one star for another. The home star *Hearth* and its
+  planet sit behind the start. On the way you pass a red dwarf and a white dwarf, with
+  a red giant in the distance. At the destination there's a binary (blue-white
+  *Lumen A*, orange *Lumen B*) with a ringed giant and an icy moon. The sky is deep
+  space: the bright galactic core with dust lanes ahead, an emission nebula behind,
+  and a distant spiral galaxy overhead. Every star lights the scene, each in its own
+  colour, so the ship changes tint as it goes from one star to the next.
+
+The route is the same 160 units in both, so the interstellar one is a scale
+model: the stars are much closer together than real ones would be, so that they are
+visible and lens through the bubble.
 
 ## What you'll see
 
@@ -144,8 +164,8 @@ and needs energy, while parked. Implementation notes:
 - With G on, the pocket wall glows purple (negative energy) with a thin orange
   layer on its inside (positive energy). That's the sign pattern he finds.
 
-`screenshots/reference/` has 28 labelled stills covering all of this (40–45 are the
-pocket). The observer
+`screenshots/reference/` has 35 labelled stills covering all of this (40–45 are the
+pocket, 50–56 the interstellar scene). The observer
 shots are timed relative to when each event's light reaches that observer.
 
 ### Simplifications
@@ -157,7 +177,7 @@ shots are timed relative to when each event's light reaches that observer.
   and stops moving.
 - Observers are stationary. Flying one around with WASD teleports it between
   stationary observers rather than moving it at a real speed.
-- Light from the sun to the planets ignores the bubble.
+- Light from the stars to the planets and the ship ignores the bubble.
 - The Doppler brightness change is toned down, because the true values turn the
   screen white or black.
 
@@ -176,11 +196,11 @@ the scene and the app around it. The app harness (Makefile layout, vendored rayl
 |---|---|
 | `resources/shaders/metric_alcubierre.glsl` | **the only metric-specific code**: inverse metric g^μν, with the trajectory X(t), v(t) written as Dual functions, so ∂H/∂t through the acceleration is exact |
 | `external/geodesic-gl/glsl/` | the library: `dual.glsl` autodiff; `geodesic.glsl` Hamiltonian H = ½g^μν p_μ p_ν, autodiff ∂H/∂q, Eulerian-observer camera rays from a general 3+1 split; `rk45.glsl` Dormand–Prince RK45. The renderer looks there for any `#include` not in `resources/shaders/` |
-| `resources/shaders/scene.glsl` | procedural sky, planets, rings, ship (art only) |
+| `resources/shaders/scene.glsl` | procedural skies (star system / deep space), stars, planets, rings, ship, multi-star lighting (art only) |
 | `resources/shaders/warp.frag` | per-pixel driver: integrate while inside the capsule the bubble ever occupies, test hits per step, Doppler, tonemap |
 | `src/gpu/warp_renderer.c` | draws one fullscreen quad with that fragment shader into a render texture; shaders loaded from disk or embedded; `#version 330` on desktop, `#version 300 es` in the browser |
 | `web/shell.html` | the browser page around the WebGL2 canvas |
-| `src/game/game.c` | timeline, cameras, scene, HUD, `--shots`, `--frames` |
+| `src/game/game.c` | timeline, cameras, the two scenes, HUD, `--shots`, `--frames` |
 | `tests/physics_test.c` | double-precision CPU reference (using the library's `c/dual.h`) with 14 pass/fail checks (5 for the pocket: B's shape, eq. 11 against the curvature, autodiff, light delay through the pocket = extra proper diameter, total internal reflection) |
 
 Differences from the earlier black-hole raytracer, all found in feasibility testing:

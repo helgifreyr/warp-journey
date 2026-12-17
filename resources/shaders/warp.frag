@@ -99,8 +99,7 @@ void main() {
                 if (hit.id == -1) {
                     float tEmit = mix(q.x, nq.x, hit.t);
                     float D = exp(-logs) / max(p.x + p.y * traj_v_at(tEmit), 1e-6);  // ship rides the bubble
-                    vec3 sunDir = normalize(sun_pos() - (a + s * hit.t));
-                    col = doppler_grade(shade_ship(hit, vd, sunDir), D);
+                    col = doppler_grade(shade_ship(hit, vd, a + s * hit.t), D);
                 } else {
                     float D = exp(-logs) / max(p.x, 1e-6);                           // static emitter
                     col = doppler_grade(shade_body(hit, vd), D);

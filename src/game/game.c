@@ -23,6 +23,11 @@
 #define T_BEFORE   8.0f     // timeline starts this long before departure
 #define T_AFTER    70.0f    // ... and ends this long after arrival
 
+// Scenes (N swaps them). The journey, cameras and physics are identical in both;
+// only the bodies around the route and the sky change.
+enum { SCENE_SOLAR = 0, SCENE_INTERSTELLAR = 1, SCENE_COUNT };
+static const char* SCENE_NAMES[] = { "inside a star system", "between the stars" };
+
 enum { CAM_SHIP = 0, CAM_DEPART = 1, CAM_ARRIVE = 2, CAM_CHASE = 3 };
 static const char* CAM_NAMES[] = { "ship (inside the bubble)", "observer at departure",
                                    "observer at arrival, looking back along the route",
@@ -48,6 +53,7 @@ struct Game {
     WarpRenderer* rr;
     WorldBody bodies[WARP_MAX_BODIES];
     int numBodies;
+    int scene;                        // SCENE_*
 
     // journey
     float vMax, R, sigma;
@@ -283,6 +289,22 @@ static void add_body(Game* g, WorldBody b) {
 
 static void build_scene(Game* g) {
     g->numBodies = 0;
+    if (g->scene == SCENE_INTERSTELLAR) {
+        // Leaving one star for another. Home star and planet behind the start, field
+        // stars passed on the way (a red dwarf, a white dwarf, a distant red giant), and a
+        // binary with a ringed giant and an icy moon at the destination. For stars, c2 is
+        // the colour of their light. Every star lights the scene (scene.glsl).
+        add_body(g, (WorldBody){ "Hearth", {-70, 10, -45}, 10, 0, {1.0f, 0.85f, 0.60f}, {1.0f, 0.95f, 0.85f}, 0, 0, {0, 1, 0} });
+        add_body(g, (WorldBody){ "Ashfall", {10, -16, -20}, 7, 1, {0.55f, 0.45f, 0.30f}, {0.05f, 0.12f, 0.28f}, 0, 0, {0.1f, 1, 0} });
+        add_body(g, (WorldBody){ "Ember", {70, 26, 38}, 2.0f, 0, {1.0f, 0.42f, 0.18f}, {1.0f, 0.55f, 0.30f}, 0, 0, {0, 1, 0} });
+        add_body(g, (WorldBody){ "Pale", {105, -18, -30}, 0.6f, 0, {0.85f, 0.90f, 1.0f}, {0.80f, 0.88f, 1.0f}, 0, 0, {0, 1, 0} });
+        add_body(g, (WorldBody){ "Mordant", {900, 400, -1600}, 80, 0, {1.0f, 0.35f, 0.12f}, {1.0f, 0.50f, 0.25f}, 0, 0, {0, 1, 0} });
+        add_body(g, (WorldBody){ "Lumen A", {PATH_LEN + 75, 22, 40}, 9, 0, {0.75f, 0.85f, 1.0f}, {0.80f, 0.88f, 1.0f}, 0, 0, {0, 1, 0} });
+        add_body(g, (WorldBody){ "Lumen B", {PATH_LEN + 55, -24, -40}, 4.5f, 0, {1.0f, 0.60f, 0.30f}, {1.0f, 0.70f, 0.45f}, 0, 0, {0, 1, 0} });
+        add_body(g, (WorldBody){ "Tethys", {PATH_LEN + 25, -10, 34}, 8, 2, {0.35f, 0.60f, 0.65f}, {0.45f, 0.35f, 0.60f}, 11, 17, {0.2f, 1, -0.1f} });
+        add_body(g, (WorldBody){ "Frost", {PATH_LEN + 12, 9, 20}, 2.5f, 3, {0.85f, 0.92f, 1.0f}, {0.50f, 0.62f, 0.75f}, 0, 0, {0, 1, 0} });
+        return;
+    }
     add_body(g, (WorldBody){ "Sun", {120, -60, -900}, 60, 0, {1.0f, 0.82f, 0.55f}, {0, 0, 0}, 0, 0, {0, 1, 0} });
     add_body(g, (WorldBody){ "Thalassa", {-34, -30, -28}, 18, 1, {0.35f, 0.42f, 0.22f}, {0.03f, 0.10f, 0.25f}, 0, 0, {0.1f, 1, 0} });
     add_body(g, (WorldBody){ "Tamsin", {PATH_LEN + 70, -30, -75}, 45, 2, {0.80f, 0.62f, 0.42f}, {0.45f, 0.30f, 0.20f}, 62, 105, {0.25f, 1, 0.15f} });
@@ -311,8 +333,7 @@ Game* game_create(const char* shader_dir) {
     if (!g) return NULL;
     g->rr = warp_renderer_create(GetScreenWidth(), GetScreenHeight(), shader_dir);
     if (!g->rr) { free(g); return NULL; }
-    build_scene(g);
-    upload_scene(g);
+    game_set_scene(g, SCENE_SOLAR);
     g->vMax = 4.0f;
     g->R = 2.2f;
     g->sigma = 6.0f;
@@ -335,6 +356,12 @@ Game* game_create(const char* shader_dir) {
 #endif
     DisableCursor();
     return g;
+}
+
+void game_set_scene(Game* g, int scene) {
+    g->scene = ((scene % SCENE_COUNT) + SCENE_COUNT) % SCENE_COUNT;
+    build_scene(g);
+    upload_scene(g);
 }
 
 void game_destroy(Game* g) {
@@ -456,6 +483,12 @@ void game_update(Game* g, float dt) {
         snprintf(tt, sizeof tt, "Pocket: inside is %.1fx bigger than outside (alpha = %.1f)", 1 + pocket_alpha(g), pocket_alpha(g));
         toast(g, tt);
     }
+    if (IsKeyPressed(KEY_N)) {
+        game_set_scene(g, g->scene + 1);
+        char tt[96];
+        snprintf(tt, sizeof tt, "Scene: %s", SCENE_NAMES[g->scene]);
+        toast(g, tt);
+    }
     if (IsKeyPressed(KEY_B)) g->doppler = !g->doppler;
     if (IsKeyPressed(KEY_G)) g->glow = !g->glow;
     if (IsKeyPressed(KEY_H)) g->hud = !g->hud;
@@ -509,6 +542,7 @@ static void render_view(Game* g, int w, int h) {
     f.glowGain = g->glow ? 0.6f : 0.0f;
     f.exposure = g->exposure;
     f.time = g->clock;
+    f.skyStyle = g->scene == SCENE_INTERSTELLAR ? 1 : 0;
     warp_renderer_render(g->rr, &f);
 }
 
@@ -744,7 +778,7 @@ static void draw_hud(Game* g) {
     DrawText(TextFormat("t = %6.1f    v = %.2f c", g->t, v), 22, 18, 28, vc);
     DrawText(TextFormat("%s%s   playback x%.1f%s", phase_name(g, g->t), v >= 1.0f ? " (faster than light)" : "",
              g->playRate, g->playing ? "" : "   [PAUSED]"), 22, 52, 14, RAYWHITE);
-    DrawText(TextFormat("camera: %s", CAM_NAMES[g->cam]), 22, 72, 14, LIGHTGRAY);
+    DrawText(TextFormat("camera: %s     scene: %s (N)", CAM_NAMES[g->cam], SCENE_NAMES[g->scene]), 22, 72, 14, LIGHTGRAY);
     if (g->cam == CAM_CHASE) {
         Vector3 d = chase_dir(g);
         float cone = v > 1.0f ? asinf(1.0f / v) * RAD2DEG : 180.0f;
@@ -792,6 +826,7 @@ static void draw_hud(Game* g) {
             "- =          wall sharpness    , .  exposure",
             "B / G        Doppler colour / exotic-matter glow",
             "K            Van Den Broeck pocket     9 0  its size",
+            "N            scene: inside a star system / between the stars",
             "I            info box: what this camera is showing",
 #if defined(PLATFORM_WEB)
             "P            screenshot (no HUD), downloaded as a PNG",
@@ -846,44 +881,53 @@ typedef struct {
     float yaw, pitch, dist;  // ship and chase cameras only
     bool glow;
     bool pocket;
+    int scene;               // SCENE_* (left out = solar)
 } Shot;
 
 int game_render_reference_shots(Game* g, const char* out_dir) {
     static const Shot shots[] = {
         // riding along: camera inside the bubble, behind / ahead / beside the ship
-        { "01_ship_waiting",              CAM_SHIP,   -4.0f, 0, -2.45f, 0.30f, 1.6f, false, false },
-        { "02_ship_accelerating",         CAM_SHIP,    2.0f, 0, -2.45f, 0.30f, 1.6f, true, false },
-        { "03_ship_cruise",               CAM_SHIP,   15.0f, 0, -2.45f, 0.30f, 1.6f, false, false },
-        { "04_ship_cruise_looking_back",  CAM_SHIP,   15.0f, 0,  0.50f, 0.20f, 1.6f, false, false },
-        { "05_ship_cruise_side",          CAM_SHIP,   15.0f, 0, -1.57f, 0.10f, 1.6f, false, false },
-        { "06_ship_cruise_glow",          CAM_SHIP,   15.0f, 0, -2.45f, 0.30f, 1.6f, true, false },
-        { "07_ship_decelerating",         CAM_SHIP,   -2.0f, 1, -2.45f, 0.30f, 1.6f, true, false },
-        { "08_ship_arrived",              CAM_SHIP,    6.0f, 1, -2.45f, 0.30f, 1.6f, false, false },
+        { "01_ship_waiting",              CAM_SHIP,   -4.0f, 0, -2.45f, 0.30f, 1.6f, false, false, SCENE_SOLAR },
+        { "02_ship_accelerating",         CAM_SHIP,    2.0f, 0, -2.45f, 0.30f, 1.6f, true, false, SCENE_SOLAR },
+        { "03_ship_cruise",               CAM_SHIP,   15.0f, 0, -2.45f, 0.30f, 1.6f, false, false, SCENE_SOLAR },
+        { "04_ship_cruise_looking_back",  CAM_SHIP,   15.0f, 0,  0.50f, 0.20f, 1.6f, false, false, SCENE_SOLAR },
+        { "05_ship_cruise_side",          CAM_SHIP,   15.0f, 0, -1.57f, 0.10f, 1.6f, false, false, SCENE_SOLAR },
+        { "06_ship_cruise_glow",          CAM_SHIP,   15.0f, 0, -2.45f, 0.30f, 1.6f, true, false, SCENE_SOLAR },
+        { "07_ship_decelerating",         CAM_SHIP,   -2.0f, 1, -2.45f, 0.30f, 1.6f, true, false, SCENE_SOLAR },
+        { "08_ship_arrived",              CAM_SHIP,    6.0f, 1, -2.45f, 0.30f, 1.6f, false, false, SCENE_SOLAR },
         // departure observer, timed from when the departure's light reaches them
-        { "10_depart_obs_waiting",        CAM_DEPART, -3.0f, 2, 0, 0, 0, false, false },
-        { "11_depart_obs_bubble_forms",   CAM_DEPART,  2.5f, 2, 0, 0, 0, true, false },
-        { "12_depart_obs_leaving",        CAM_DEPART,  6.0f, 2, 0, 0, 0, false, false },
-        { "13_depart_obs_receding",       CAM_DEPART, 12.0f, 2, 0, 0, 0, false, false },
-        { "14_depart_obs_receding_glow",  CAM_DEPART, 12.0f, 2, 0, 0, 0, true, false },
+        { "10_depart_obs_waiting",        CAM_DEPART, -3.0f, 2, 0, 0, 0, false, false, SCENE_SOLAR },
+        { "11_depart_obs_bubble_forms",   CAM_DEPART,  2.5f, 2, 0, 0, 0, true, false, SCENE_SOLAR },
+        { "12_depart_obs_leaving",        CAM_DEPART,  6.0f, 2, 0, 0, 0, false, false, SCENE_SOLAR },
+        { "13_depart_obs_receding",       CAM_DEPART, 12.0f, 2, 0, 0, 0, false, false, SCENE_SOLAR },
+        { "14_depart_obs_receding_glow",  CAM_DEPART, 12.0f, 2, 0, 0, 0, true, false, SCENE_SOLAR },
         // arrival observer, timed from when the arrival's light reaches them
-        { "20_arrive_obs_already_here",   CAM_ARRIVE, -6.0f, 3, 0, 0, 0, false, false },
-        { "21_arrive_obs_first_glimpse", CAM_ARRIVE, -0.6f, 3, 0, 0, 0, false, false },
-        { "22_arrive_obs_appears",        CAM_ARRIVE,  0.6f, 3, 0, 0, 0, false, false },
-        { "23_arrive_obs_trip_in_reverse",CAM_ARRIVE,  3.0f, 3, 0, 0, 0, false, false },
-        { "24_arrive_obs_ghost_receding", CAM_ARRIVE, 10.0f, 3, 0, 0, 0, false, false },
+        { "20_arrive_obs_already_here",   CAM_ARRIVE, -6.0f, 3, 0, 0, 0, false, false, SCENE_SOLAR },
+        { "21_arrive_obs_first_glimpse", CAM_ARRIVE, -0.6f, 3, 0, 0, 0, false, false, SCENE_SOLAR },
+        { "22_arrive_obs_appears",        CAM_ARRIVE,  0.6f, 3, 0, 0, 0, false, false, SCENE_SOLAR },
+        { "23_arrive_obs_trip_in_reverse",CAM_ARRIVE,  3.0f, 3, 0, 0, 0, false, false, SCENE_SOLAR },
+        { "24_arrive_obs_ghost_receding", CAM_ARRIVE, 10.0f, 3, 0, 0, 0, false, false, SCENE_SOLAR },
         // beside the route: it has already passed by the time you see anything
         // chase camera outside the bubble (orbiting the true position)
-        { "30_chase_waiting",             CAM_CHASE,  -4.0f, 0, PI + 0.9f, 0.25f, 7.0f, false, false },
-        { "31_chase_cruise_behind",       CAM_CHASE,  15.0f, 0, PI + 0.12f, 0.12f, 7.0f, false, false },
-        { "32_chase_cruise_side_invisible",        CAM_CHASE,  15.0f, 0, PI * 0.5f, 0.15f, 7.0f, false, false },
-        { "33_chase_decelerating",        CAM_CHASE,  -2.0f, 1, PI + 0.12f, 0.12f, 7.0f, false, false },
+        { "30_chase_waiting",             CAM_CHASE,  -4.0f, 0, PI + 0.9f, 0.25f, 7.0f, false, false, SCENE_SOLAR },
+        { "31_chase_cruise_behind",       CAM_CHASE,  15.0f, 0, PI + 0.12f, 0.12f, 7.0f, false, false, SCENE_SOLAR },
+        { "32_chase_cruise_side_invisible",        CAM_CHASE,  15.0f, 0, PI * 0.5f, 0.15f, 7.0f, false, false, SCENE_SOLAR },
+        { "33_chase_decelerating",        CAM_CHASE,  -2.0f, 1, PI + 0.12f, 0.12f, 7.0f, false, false, SCENE_SOLAR },
         // Van Den Broeck pocket: there before departure, unlike the Alcubierre bubble
-        { "40_pocket_ship_waiting",          CAM_SHIP,  -4.0f, 0, -2.45f, 0.30f, 1.6f, false, true },
-        { "41_pocket_ship_looking_sideways", CAM_SHIP,  -4.0f, 0, -1.57f, 0.10f, 1.6f, false, true },
-        { "42_pocket_chase_parked",          CAM_CHASE, -4.0f, 0, PI + 0.9f, 0.25f, 5.0f, false, true },
-        { "43_pocket_chase_parked_glow",     CAM_CHASE, -4.0f, 0, PI + 0.9f, 0.25f, 5.0f, true,  true },
-        { "44_pocket_ship_cruise",           CAM_SHIP,  15.0f, 0, -2.45f, 0.30f, 1.6f, false, true },
-        { "45_pocket_chase_cruise_behind",   CAM_CHASE, 15.0f, 0, PI + 0.12f, 0.12f, 5.0f, false, true },
+        { "40_pocket_ship_waiting",          CAM_SHIP,  -4.0f, 0, -2.45f, 0.30f, 1.6f, false, true, SCENE_SOLAR },
+        { "41_pocket_ship_looking_sideways", CAM_SHIP,  -4.0f, 0, -1.57f, 0.10f, 1.6f, false, true, SCENE_SOLAR },
+        { "42_pocket_chase_parked",          CAM_CHASE, -4.0f, 0, PI + 0.9f, 0.25f, 5.0f, false, true, SCENE_SOLAR },
+        { "43_pocket_chase_parked_glow",     CAM_CHASE, -4.0f, 0, PI + 0.9f, 0.25f, 5.0f, true,  true, SCENE_SOLAR },
+        { "44_pocket_ship_cruise",           CAM_SHIP,  15.0f, 0, -2.45f, 0.30f, 1.6f, false, true, SCENE_SOLAR },
+        { "45_pocket_chase_cruise_behind",   CAM_CHASE, 15.0f, 0, PI + 0.12f, 0.12f, 5.0f, false, true, SCENE_SOLAR },
+        // interstellar scene: same trip, between two stars
+        { "50_interstellar_ship_waiting",       CAM_SHIP,   -4.0f, 0, -2.45f, 0.30f, 1.6f, false, false, SCENE_INTERSTELLAR },
+        { "51_interstellar_ship_cruise",        CAM_SHIP,   15.0f, 0, -2.45f, 0.30f, 1.6f, false, false, SCENE_INTERSTELLAR },
+        { "52_interstellar_ship_looking_back",  CAM_SHIP,   15.0f, 0,  0.50f, 0.20f, 1.6f, false, false, SCENE_INTERSTELLAR },
+        { "53_interstellar_ship_arrived",       CAM_SHIP,    6.0f, 1, -2.45f, 0.30f, 1.6f, false, false, SCENE_INTERSTELLAR },
+        { "54_interstellar_depart_obs_leaving", CAM_DEPART,  6.0f, 2, 0, 0, 0, false, false, SCENE_INTERSTELLAR },
+        { "55_interstellar_arrive_obs_reverse", CAM_ARRIVE,  3.0f, 3, 0, 0, 0, false, false, SCENE_INTERSTELLAR },
+        { "56_interstellar_chase_cruise",       CAM_CHASE,  15.0f, 0, PI + 0.12f, 0.12f, 7.0f, false, false, SCENE_INTERSTELLAR },
     };
     int n = (int)(sizeof shots / sizeof shots[0]), written = 0;
     if (!DirectoryExists(out_dir)) MakeDirectory(out_dir);
@@ -899,11 +943,13 @@ int game_render_reference_shots(Game* g, const char* out_dir) {
         g->t = anchorT + s->t;
         g->glow = s->glow;
         g->pocket = s->pocket;
+        if (g->scene != s->scene) game_set_scene(g, s->scene);
         char path[512];
         snprintf(path, sizeof path, "%s/%s.png", out_dir, s->name);
         if (export_view(g, path)) written++;
     }
     g->pocket = false;
+    game_set_scene(g, SCENE_SOLAR);
     return written;
 }
 

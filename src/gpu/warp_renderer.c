@@ -205,6 +205,7 @@ void warp_renderer_render(WarpRenderer* r, const WarpFrame* f) {
     set_f(p, "glowGain", f->glowGain);
     set_f(p, "exposure", f->exposure);
     set_f(p, "time", f->time);
+    set_i(p, "skyStyle", f->skyStyle);
     set_i(p, "numBodies", r->numBodies);
     if (r->numBodies > 0)
         SetShaderValueV(p, GetShaderLocation(p, "bodyData"), r->bodies, SHADER_UNIFORM_VEC4, 4 * r->numBodies);
